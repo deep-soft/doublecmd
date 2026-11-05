@@ -20,7 +20,7 @@ msgstr "正在比较... %d%%（按下 ESC 键可取消）"
 #: fsyncdirsdlg.rsdeleteleft
 #, object-pascal-format
 msgid "Left: Delete %d file(s)"
-msgstr "左侧: 删除%d个文件"
+msgstr "左侧：删除 %d 个文件"
 
 #: fsyncdirsdlg.rsdeleteright
 #, object-pascal-format
@@ -1427,7 +1427,7 @@ msgstr "大小："
 
 #: tfrmfileproperties.lblsymlinkstr.caption
 msgid "Symlink to:"
-msgstr "符号链接："
+msgstr "链接指向："
 
 #: tfrmfileproperties.lbltypestr.caption
 msgid "Type:"
@@ -1497,6 +1497,11 @@ msgstr "进程 ID"
 #: tfrmfileunlock.stgfilehandles.columns[2].title.caption
 msgid "Executable Path"
 msgstr "可执行文件路径"
+
+#: tfrmfinddlg.actaddtostash.caption
+msgctxt "tfrmfinddlg.actaddtostash.caption"
+msgid "Add to Stash"
+msgstr "添加到暂存区"
 
 #: tfrmfinddlg.actcancel.caption
 msgctxt "tfrmfinddlg.actcancel.caption"
@@ -2048,6 +2053,7 @@ msgid "Add Plugin"
 msgstr "添加插件"
 
 #: tfrmmain.actaddtostash.caption
+msgctxt "tfrmmain.actaddtostash.caption"
 msgid "Add to Stash"
 msgstr "添加到暂存区"
 
@@ -2066,6 +2072,14 @@ msgstr "列表视图"
 #: tfrmmain.actcalculatespace.caption
 msgid "Calculate &Occupied Space"
 msgstr "计算占用空间(&O)..."
+
+#: tfrmmain.actcallplatformfunctions.caption
+msgid "Call platform functions"
+msgstr ""
+
+#: tfrmmain.actcallplatformfunctions.hint
+msgid "Call platform functions (the function to be called is specified by the parameter 'func')"
+msgstr ""
 
 #: tfrmmain.actchangedir.caption
 msgid "Change directory"
@@ -2600,10 +2614,6 @@ msgstr "在新标签打开文件夹(&F)"
 msgid "Open Drive by Index"
 msgstr "按索引打开驱动器"
 
-#: tfrmmain.actopenstash.caption
-msgid "Open Stash"
-msgstr "打开暂存区"
-
 #: tfrmmain.actopenvirtualfilesystemlist.caption
 msgid "Open &VFS List"
 msgstr "打开虚拟文件系统 (VFS) 列表(&V)"
@@ -2877,7 +2887,7 @@ msgstr "同步导航"
 
 #: tfrmmain.actsyncchangedir.hint
 msgid "Synchronous directory changing in both panels"
-msgstr "两个面板中的同步目录更改"
+msgstr "同步切换两个面板中的文件夹"
 
 #: tfrmmain.actsyncdirs.caption
 msgid "Syn&chronize dirs..."
@@ -3199,6 +3209,11 @@ msgstr "标记(&M)"
 msgctxt "tfrmmain.mnunetwork.caption"
 msgid "&Network"
 msgstr "网络(&N)"
+
+#: tfrmmain.mnuopenstash.caption
+msgctxt "tfrmmain.mnuopenstash.caption"
+msgid "Open Stash"
+msgstr "打开暂存区"
 
 #: tfrmmain.mnushow.caption
 msgctxt "tfrmmain.mnushow.caption"
@@ -4300,6 +4315,10 @@ msgstr "类别："
 msgid "Deleted:"
 msgstr "已删除"
 
+#: tfrmoptionscolors.lbldirselection.caption
+msgid "Directory Selection:"
+msgstr "目录被选中时："
+
 #: tfrmoptionscolors.lblerror.caption
 msgid "Error:"
 msgstr "错误："
@@ -4350,7 +4369,7 @@ msgstr "右边："
 #: tfrmoptionscolors.lblselection.caption
 msgctxt "tfrmoptionscolors.lblselection.caption"
 msgid "Selection:"
-msgstr "选择："
+msgstr "文件被选中时："
 
 #: tfrmoptionscolors.lblsuccess.caption
 msgctxt "tfrmoptionscolors.lblsuccess.caption"
@@ -5941,7 +5960,7 @@ msgstr "编辑器中编辑"
 
 #: tfrmoptionsfileassoc.mieditwith.caption
 msgid "Edit with..."
-msgstr "编辑器..."
+msgstr "编辑方式..."
 
 #: tfrmoptionsfileassoc.migetoutputfromcommand.caption
 msgid "Get output from command"
@@ -5996,7 +6015,7 @@ msgstr "默认动作（查看/编辑）"
 #: tfrmoptionsfileassocextra.cbexecuteviashell.caption
 msgctxt "tfrmoptionsfileassocextra.cbexecuteviashell.caption"
 msgid "Execute via shell"
-msgstr "通过系统外壳执行"
+msgstr "通过 shell 执行"
 
 #: tfrmoptionsfileassocextra.cbextendedcontextmenu.caption
 msgid "Extended context menu"
@@ -6277,7 +6296,7 @@ msgstr "默认(&F)"
 
 #: tfrmoptionsfilesviews.gbformatting.caption
 msgid "Formatting"
-msgstr "正在格式化"
+msgstr "格式"
 
 #: tfrmoptionsfilesviews.gbpersonalizedabbreviationtouse.caption
 msgid "Personalized abbreviations to use:"
@@ -6285,7 +6304,11 @@ msgstr "使用的个性化缩写："
 
 #: tfrmoptionsfilesviews.gbsorting.caption
 msgid "Sorting"
-msgstr "正在排序"
+msgstr "排序"
+
+#: tfrmoptionsfilesviews.lbl1k.caption
+msgid "1K ="
+msgstr ""
 
 #: tfrmoptionsfilesviews.lblbyte.caption
 msgid "&Byte:"
@@ -6350,6 +6373,14 @@ msgstr "太字节(&T)："
 #: tfrmoptionsfilesviews.lblupdatedfilesposition.caption
 msgid "&Move updated files:"
 msgstr "移动更新的文件(&M)："
+
+#: tfrmoptionsfilesviews.rb1000.caption
+msgid "1000"
+msgstr ""
+
+#: tfrmoptionsfilesviews.rb1024.caption
+msgid "1024"
+msgstr ""
 
 #: tfrmoptionsfilesviewscomplement.btnaddattribute.caption
 msgctxt "tfrmoptionsfilesviewscomplement.btnaddattribute.caption"
@@ -6699,7 +6730,7 @@ msgid ""
 "This feature requires additional system permission.\n"
 "\n"
 "Enabling it will automatically guide you to the\n"
-"System Settings > Privacy & Security > Accessibility Panel.\n"
+"System Settings > Privacy && Security > Accessibility Panel.\n"
 "\n"
 "Each time a new version of DC is installed, you must first\n"
 "remove DC from the list and then add it back in."
@@ -7380,7 +7411,11 @@ msgstr "显示标签关闭按钮(&B)"
 
 #: tfrmoptionstabs.cbtabsshowdriveletter.caption
 msgid "Always show drive letter in tab title"
-msgstr "始终在标签标题中显示驱动器符"
+msgstr "始终在标题中显示盘符"
+
+#: tfrmoptionstabs.cbtabsunavailablemarker.caption
+msgid "Mark unavailable path in tab title with &a question mark ?"
+msgstr "在标题中用问号“?”标记不可用的路径"
 
 #: tfrmoptionstabs.gbtabs.caption
 msgid "Folder tabs headers"
@@ -8940,6 +8975,14 @@ msgctxt "TFRMSYMLINK.LBLLINKTOCREATE.CAPTION"
 msgid "&Link name"
 msgstr "链接名(&L)"
 
+#: tfrmsyncdirsdlg.actcopypropertieslefttoright.caption
+msgid "Copy file properties -> (left to right)..."
+msgstr "复制文件属性 ->（从左到右）"
+
+#: tfrmsyncdirsdlg.actcopypropertiesrighttoleft.caption
+msgid "Copy file properties <- (right to left)..."
+msgstr "复制文件属性 <-（从右到左）"
+
 #: tfrmsyncdirsdlg.actdeleteboth.caption
 msgid "Delete on both sides"
 msgstr "两边都删除"
@@ -8954,15 +8997,15 @@ msgstr "-> 删除右边"
 
 #: tfrmsyncdirsdlg.actselectclear.caption
 msgid "Remove selection"
-msgstr "删除选择"
+msgstr "取消选择"
 
 #: tfrmsyncdirsdlg.actselectcopydefault.caption
 msgid "Select for copying (default direction)"
-msgstr "选择复制方向（默认方向）"
+msgstr "选择复制（默认方向）"
 
 #: tfrmsyncdirsdlg.actselectcopylefttoright.caption
 msgid "Select for copying -> (left to right)"
-msgstr "选择复制方向 ->（从左到右）"
+msgstr "选择复制 ->（从左到右）"
 
 #: tfrmsyncdirsdlg.actselectcopyreverse.caption
 msgid "Reverse copy direction"
@@ -8970,19 +9013,19 @@ msgstr "反转复制方向"
 
 #: tfrmsyncdirsdlg.actselectcopyrighttoleft.caption
 msgid "Select for copying <- (right to left)"
-msgstr "选择复制方向 <- （从右到左）"
+msgstr "选择复制 <-（从右到左）"
 
 #: tfrmsyncdirsdlg.actselectdeleteboth.caption
 msgid "Select for deleting <-> (both)"
-msgstr "选择删除<-> (两边都有)"
+msgstr "选择删除 <-> (两边)"
 
 #: tfrmsyncdirsdlg.actselectdeleteleft.caption
 msgid "Select for deleting <- (left)"
-msgstr "选择删除方向 <- (左）"
+msgstr "选择删除 <- (左边）"
 
 #: tfrmsyncdirsdlg.actselectdeleteright.caption
 msgid "Select for deleting -> (right)"
-msgstr "选择删除方向 ->（右）"
+msgstr "选择删除 ->（右边）"
 
 #: tfrmsyncdirsdlg.btnclose.caption
 msgctxt "tfrmsyncdirsdlg.btnclose.caption"
@@ -9015,11 +9058,15 @@ msgstr ""
 
 #: tfrmsyncdirsdlg.chkasymmetric.caption
 msgid "asymmetric"
-msgstr "非对称"
+msgstr "单向镜像（保持左边不变）"
 
 #: tfrmsyncdirsdlg.chkbycontent.caption
 msgid "by content"
-msgstr "按内容"
+msgstr "比较内容"
+
+#: tfrmsyncdirsdlg.chkemptydir.caption
+msgid "empty directories"
+msgstr "空文件夹"
 
 #: tfrmsyncdirsdlg.chkignoredate.caption
 msgid "ignore date"
@@ -9027,10 +9074,10 @@ msgstr "忽略日期"
 
 #: tfrmsyncdirsdlg.chkonlyselected.caption
 msgid "only selected"
-msgstr "仅选定"
+msgstr "仅选定的文件"
 
 #: tfrmsyncdirsdlg.chksubdirs.caption
-msgid "Subdirs"
+msgid "subdirs"
 msgstr "子文件夹"
 
 #: tfrmsyncdirsdlg.groupbox1.caption
@@ -9100,7 +9147,7 @@ msgstr ""
 
 #: tfrmsyncdirsdlg.sbduplicates.caption
 msgid "duplicates"
-msgstr "重复文件"
+msgstr "共有的文件"
 
 #: tfrmsyncdirsdlg.sbequal.caption
 msgctxt "tfrmsyncdirsdlg.sbequal.caption"
@@ -9114,7 +9161,11 @@ msgstr ""
 
 #: tfrmsyncdirsdlg.sbsingles.caption
 msgid "singles"
-msgstr "单独文件"
+msgstr "独有的文件"
+
+#: tfrmsyncdirsdlg.sbunknown.caption
+msgid "?"
+msgstr ""
 
 #: tfrmsyncdirsdlg.statusbar1.panels[0].text
 msgid "Please press \"Compare\" to start"
@@ -9128,6 +9179,39 @@ msgstr "同步"
 #: tfrmsyncdirsperformdlg.chkconfirmoverwrites.caption
 msgid "Confirm overwrites"
 msgstr "确认覆盖"
+
+#: tfrmsyncdirsperformdlg.chkdeleteleftallemptydirs.caption
+msgid "Left: Delete all empty directories"
+msgstr "左侧：删除全部空文件夹"
+
+#: tfrmsyncdirsperformdlg.chkdeleterightallemptydirs.caption
+msgctxt "tfrmsyncdirsperformdlg.chkdeleterightallemptydirs.caption"
+msgid "Right: Delete all empty directories"
+msgstr "右侧：删除全部空文件夹"
+
+#: tfrmsyncdirsperformdlg.chkverify.caption
+msgid "Verify"
+msgstr "校验"
+
+#: tfrmsyncdirsselectpropertiesdlg.chkattributes.caption
+msgid "File &attributes"
+msgstr "文件属性(&A)"
+
+#: tfrmsyncdirsselectpropertiesdlg.chkpermissions.caption
+msgid "&Permissions /  Ownership"
+msgstr "权限/所有者(&P)"
+
+#: tfrmsyncdirsselectpropertiesdlg.chktime.caption
+msgid "&Timestamp (date+time)"
+msgstr "日期时间(&T)"
+
+#: tfrmsyncdirsselectpropertiesdlg.chkxattributes.caption
+msgid "&Extended attributes"
+msgstr "扩展属性(&E)"
+
+#: tfrmsyncdirsselectpropertiesdlg.lbllabel.caption
+msgid "Copy these file properties:"
+msgstr "复制以下文件属性："
 
 #: tfrmtreeviewmenu.caption
 msgctxt "tfrmtreeviewmenu.caption"
@@ -9160,7 +9244,7 @@ msgstr "搜索时不区分大小写 "
 
 #: tfrmtreeviewmenu.pminotignoreaccents.caption
 msgid "Search is strict regarding accents and ligatures"
-msgstr "搜索时区别重音和连字"
+msgstr "搜索时区分重音和连字"
 
 #: tfrmtreeviewmenu.pminotshowwholebranchifmatch.caption
 msgid "Don't show the branch content \"just\" because the searched string is found in the branche name"
@@ -13006,12 +13090,12 @@ msgstr "已结束"
 
 #: ulng.rsoperlisting
 msgid "Listing"
-msgstr "列表"
+msgstr "正在读取文件夹"
 
 #: ulng.rsoperlistingin
 #, object-pascal-format
 msgid "Listing \"%s\""
-msgstr "正在列表 \"%s\""
+msgstr "正在读取文件夹 \"%s\""
 
 #: ulng.rsopermoving
 msgid "Moving"
@@ -14516,5 +14600,5 @@ msgstr "没有发生替换。"
 #: umaincommands.rsfavoritetabs_setupnotexist
 #, object-pascal-format
 msgid "No setup named \"%s\""
-msgstr "没有名为 \"%s\" 的安装程序"
+msgstr "没有名为“%s”的配置"
 

@@ -11,8 +11,7 @@ uses
   uFileSource,
   uFile,
   uArchiveCopyOperation,
-  uMultiArchiveFileSource,
-  uTarWriter;
+  uMultiArchiveFileSource;
 
 type
 
@@ -22,7 +21,6 @@ type
 
   private
     FMultiArchiveFileSource: IMultiArchiveFileSource;
-    FTarWriter: TTarWriter;
     FPassword: String;
     FVolumeSize: String;
     FCustomParams: String;
@@ -34,13 +32,12 @@ type
     procedure DeleteFiles(const BasePath: String; aFiles: TFiles);
 
     function doMultiPackFiles(const files: TFiles): Integer;
-    function doTarFiles(const files: TFiles): Integer;
   protected
     FExProcess: TExProcess;
     FTempFile: String;
     FErrorLevel: LongInt;
     FCommandLine: String;
-    function Tar: Boolean;
+    FNeedExtraTargetSubdirSupport: Boolean;
     procedure OnReadLn(str: string);
     procedure OperationProgressHandler;
     procedure OnQueryString(str: string);
@@ -69,7 +66,7 @@ implementation
 
 uses
   LazUTF8, FileUtil, DCStrUtils, uDCUtils, uMultiArc, uLng, WcxPlugin, uFileSourceOperationUI,
-  uFileSystemFileSource, uFileSystemUtil, uMultiArchiveUtil, DCOSUtils, uOSUtils,
+  uFileSystemUtil, uMultiArchiveUtil, DCOSUtils, uOSUtils, uFileProcs,
   uShowMsg, uAdministrator,
   uArchiveFileSourceUtil;
 
@@ -107,10 +104,7 @@ begin
   end;
 
   if (TargetPath <> PathDelim) and (Pos('%R', FCommandLine) = 0) then
-  begin
-    AskQuestion('', rsMsgErrNotSupported, [fsourOk], fsourOk, fsourOk);
-    RaiseAbortOperation;
-  end;
+    FNeedExtraTargetSubdirSupport:= True;
 
   FExProcess:= TExProcess.Create(EmptyStr);
   FExProcess.OnReadLn:= @OnReadLn;
@@ -150,9 +144,114 @@ var
   oneByOne: Boolean;
   sRootPath: String;
   sDestPath: String;
+  workingPath: String;
   sReadyCommand: String;
   uselessTotalFiles: Int64;
   uselessTotalBytes: Int64;
+
+  {
+    for cases where the archive program itself does't support archiving to a
+    specified subdirectory of the archive file, support is provided indirectly here.
+    it means that %R is not supported, for example, 7z.
+
+    the implementation is as follows:
+    1. select a dedicated system temporary folder
+    2. create the subdirectory struct for the corresponding destination in archive file
+       in the system temporary folder
+    3. link to the source files to be archived via hard links
+    4. set the working folder to the system temporary folder
+
+    this additional support enables MultiArchiveFileSource to:
+    1. support creating directories at specified point, previously only possible
+       in the root
+    2. support Synchronize dirs
+  }
+  function createWorkingTree(
+    const workingBasePath: String;
+    const targetBasePath: String;
+    const files: TFiles): Boolean;
+  var
+    sourceBasePath: String;
+    sourcePath: String;
+    workingPath: String;
+    i: Integer;
+    f: TFile;
+  begin
+    sourceBasePath:= files.Path;
+    workingPath:= workingBasePath + targetBasePath;
+
+    Result:= mbForceDirectory(workingPath);
+    if NOT Result then
+      Exit;
+
+    for i:= 0 to files.Count-1 do begin
+      f:= files[i];
+      sourcePath:= sourceBasePath + f.FullPath;
+      workingPath:= workingBasePath + targetBasePath + f.FullPath;
+      if f.IsDirectory then begin
+        Result:= mbForceDirectory(workingPath);
+      end else begin
+        Result:= CreateHardLink(sourcePath, workingPath);
+      end;
+      if NOT Result then
+        Exit;
+    end;
+
+    // the attributes copying must be done after the entire Working Tree has been built,
+    // because adding files will affect the directory's attributes.
+    for i:= 0 to files.Count-1 do begin
+      f:= files[i];
+      if f.IsDirectory then begin
+        sourcePath:= sourceBasePath + f.FullPath;
+        workingPath:= workingBasePath + targetBasePath + f.FullPath;
+        mbFileCopyAttr(sourcePath, workingPath, [caoCopyTime,caoCopyPermissions,caoCopyOwnership]);
+      end;
+    end;
+  end;
+
+  function prepareForTargetPath: Boolean;
+  var
+    tpSourcePath: String;
+    tpTempPrefix: String;
+    tpTempSuffix: String;
+  begin
+    Result:= True;
+    tpSourcePath:= currentFullFiles.Path;
+
+    if FNeedExtraTargetSubdirSupport then begin
+      sDestPath:= PathDelim;
+      sRootPath:= EmptyStr;
+      tpTempPrefix:= tpSourcePath+'.~'+ExtractOnlyFileName(FMultiArchiveFileSource.ArchiveFileName);
+      tpTempSuffix:= ExtractOnlyFileExt(FMultiArchiveFileSource.ArchiveFileName) + '.tmp';
+      workingPath:= GetTempName(tpTempPrefix, tpTempSuffix);
+      Result:= workingPath <> EmptyStr;
+    end else begin
+      sDestPath:= ExcludeFrontPathDelimiter(TargetPath);
+      sDestPath:= ExcludeTrailingPathDelimiter(sDestPath);
+      sRootPath:= tpSourcePath;
+      workingPath:= tpSourcePath;
+    end;
+
+    if NOT Result then
+      Exit;
+
+    ChangeFileListRoot(EmptyStr, currentFullFiles);
+
+    if FNeedExtraTargetSubdirSupport then begin
+      Result:= createWorkingTree(workingPath, TargetPath, currentFullFiles);
+      if NOT Result then
+        Exit;
+      ChangeFileListRoot(ExcludeLeadingPathDelimiter(TargetPath), currentFullFiles);
+    end;
+  end;
+
+  procedure cleanupForTargetPath;
+  begin
+    if NOT FNeedExtraTargetSubdirSupport then
+      Exit;
+    DeleteDirectory(workingPath, False);
+  end;
+
 begin
   Result:= -1;
 
@@ -171,11 +270,8 @@ begin
         uselessTotalBytes);     // gets full list of files (recursive)
     end;
 
-    sDestPath:= ExcludeFrontPathDelimiter(TargetPath);
-    sDestPath:= ExcludeTrailingPathDelimiter(sDestPath);
-    sRootPath:= currentFullFiles.Path;
-
-    ChangeFileListRoot(EmptyStr, currentFullFiles);
+    if NOT prepareForTargetPath() then
+      Exit;
 
     for I:= currentFullFiles.Count - 1 downto 0 do begin
       if oneByOne then begin
@@ -202,8 +298,7 @@ begin
                                             );
       OnReadLn(sReadyCommand);
 
-      // Set archiver current path to file list root
-      FExProcess.Process.CurrentDirectory:= sRootPath;
+      FExProcess.Process.CurrentDirectory:= workingPath;
       FExProcess.SetCmdLine(sReadyCommand);
       FExProcess.Execute;
 
@@ -219,12 +314,58 @@ begin
   finally
     if currentFullFiles <> FFullFilesTree then
       currentFullFiles.Free;
+    cleanupForTargetPath;
   end;
 end;
 
 procedure TMultiArchiveCopyInOperation.MainExecute;
 var
   removeFiles: TFiles = nil;
+
+  procedure tarAndPack;
+  var
+    success: Boolean;
+  begin
+    // Put to TAR archive if needed
+    if FTarBefore then begin
+      self.Tar( FMultiArchiveFileSource, success );
+      if NOT success then
+        Exit;
+      UpdateProgress( SourceFiles[0].FullPath, FMultiArchiveFileSource.ArchiveFileName, 0);
+    end;
+
+    ProcessFilesWithMultiRootPath( self.SourceFiles, @self.doMultiPackFiles );
+  end;
+
+  procedure cleanup;
+  var
+    success: Boolean;
+  begin
+    success:= False;
+    try
+      // Delete temporary TAR archive if needed
+      if FTarBefore then
+        mbDeleteFile(FTarFileName);
+
+      try
+        success:= CheckForErrors(FMultiArchiveFileSource.ArchiveFileName, FExProcess.ExitStatus);
+      except
+        // if abort or exception, delete Archive File
+        mbDeleteFile(FMultiArchiveFileSource.ArchiveFileName);
+        raise;
+      end;
+
+      if success then begin
+        // if success, delete files need to be removed
+        if Assigned(removeFiles) then
+          DeleteFiles(EmptyStr, removeFiles);
+      end;
+    finally
+      FreeAndNil(FFullFilesTree);
+      removeFiles.Free;
+    end;
+  end;
+
 begin
   // 1. calc statistics
   uFileSystemUtil.FillAndCount(
@@ -242,33 +383,16 @@ begin
     SourceFiles.sort;
   end;
 
-  if (PackingFlags and PK_PACK_MOVE_FILES) <> 0 then
-    removeFiles:= SourceFiles.Clone;
-
-  // Put to TAR archive if needed
-  if FTarBefore then begin
-    Tar;
-    UpdateProgress( SourceFiles[0].FullPath, FMultiArchiveFileSource.ArchiveFileName, 0);
-  end;
-
   // Get maximum acceptable command errorlevel
   FErrorLevel:= ExtractErrorLevel(FCommandLine);
 
+  if (PackingFlags and PK_PACK_MOVE_FILES) <> 0 then
+    removeFiles:= SourceFiles.Clone;
+
   try
-    ProcessFilesWithMultiRootPath( self.SourceFiles, @self.doMultiPackFiles );
+    tarAndPack;
   finally
-    try
-      // Delete temporary TAR archive if needed
-      if FTarBefore then
-        mbDeleteFile(FTarFileName);
-      if CheckForErrors(FMultiArchiveFileSource.ArchiveFileName, FExProcess.ExitStatus) then begin
-        if Assigned(removeFiles) then
-          DeleteFiles(EmptyStr, removeFiles);
-      end;
-    finally
-      FreeAndNil(FFullFilesTree);
-      removeFiles.Free;
-    end;
+    cleanup;
   end;
 end;
 
@@ -284,7 +408,7 @@ procedure TMultiArchiveCopyInOperation.ShowError(sMessage: String; logOptions: T
 begin
   if not gSkipFileOpError then
   begin
-    if AskQuestion(sMessage, '', [fsourSkip, fsourCancel],
+    if AskQuestion(sMessage, '', [fsourSkip, fsourAbort],
                    fsourSkip, fsourAbort) = fsourAbort then
     begin
       RaiseAbortOperation;
@@ -315,19 +439,16 @@ end;
 
 function TMultiArchiveCopyInOperation.CheckForErrors(const FileName: String; ExitStatus: LongInt): Boolean;
 begin
-  if ExitStatus > FErrorLevel then
-    begin
-      Result:= False;
-      ShowError(Format(rsMsgLogError + rsMsgLogPack,
-                       [FileName +
-                        ' - ' + rsMsgExitStatusCode + ' ' + IntToStr(ExitStatus)]), [log_arc_op]);
-    end
-  else
-    begin
-      Result:= True;
-      LogMessage(Format(rsMsgLogSuccess + rsMsgLogPack,
-                        [FileName]), [log_arc_op], lmtSuccess);
-    end;
+  if (ExitStatus>FErrorLevel) or (ExitStatus<0) then begin
+    Result:= False;
+    ShowError(Format(rsMsgLogError + rsMsgLogPack,
+                     [FileName +
+                      ' - ' + rsMsgExitStatusCode + ' ' + IntToStr(ExitStatus)]), [log_arc_op]);
+  end else begin
+    Result:= True;
+    LogMessage(Format(rsMsgLogSuccess + rsMsgLogPack,
+                      [FileName]), [log_arc_op], lmtSuccess);
+  end;
 end;
 
 procedure TMultiArchiveCopyInOperation.DeleteFile(const BasePath: String; aFile: TFile);
@@ -350,78 +471,6 @@ begin
       DeleteDirectory(BasePath + aFile.FullPath, False)
     else
       mbDeleteFile(BasePath + aFile.FullPath);
-  end;
-end;
-
-function TMultiArchiveCopyInOperation.doTarFiles(const files: TFiles): Integer;
-var
-  success: Boolean;
-  currentFullFiles: TFiles = nil;
-  uselessTotalFiles: Int64;
-  uselessTotalBytes: Int64;
-begin
-  Result:= -1;
-  try
-    if Assigned(FFullFilesTree) then begin
-      success:= FTarWriter.TarFiles(FFullFilesTree, FStatistics);
-    end else begin
-      uFileSystemUtil.FillAndCount(
-        files, False, False,
-        currentFullFiles,
-        uselessTotalFiles,
-        uselessTotalBytes);     // gets full list of files (recursive)
-      success:= FTarWriter.TarFiles(currentFullFiles, FStatistics);
-    end;
-    if success then
-      Result:= 0;
-  finally
-    currentFullFiles.Free;
-  end;
-end;
-
-function TMultiArchiveCopyInOperation.Tar: Boolean;
-
-  function tarFiles: Boolean;
-  var
-    tarBeginResult: Boolean;
-    resultCode: Integer;
-  begin
-    Result:= False;
-    tarBeginResult:= FTarWriter.TarBegin( FStatistics );
-    if tarBeginResult then begin
-      resultCode:= -1;
-      try
-        resultCode:= ProcessFilesWithMultiRootPath( SourceFiles, @self.doTarFiles );
-      finally
-        Result:= FTarWriter.TarEnd( FStatistics, resultCode=0 );
-      end;
-    end;
-  end;
-
-begin
-  Result:= False;
-  FTarFileName:= RemoveFileExt(FMultiArchiveFileSource.ArchiveFileName);
-  FTarWriter:= TTarWriter.Create(FTarFileName,
-                                @AskQuestion,
-                                @RaiseAbortOperation,
-                                @CheckOperationState,
-                                @UpdateStatistics
-                               );
-
-  try
-    if tarFiles() then
-    begin
-      // Fill file list with tar archive file
-      SourceFiles.Clear;
-      SourceFiles.Path:= ExtractFilePath(FTarFileName);
-      SourceFiles.Add(TFileSystemFileSource.CreateFileFromFile(FTarFileName));
-      // SourceFiles changed, FFullFilesTree becomes meaningless
-      FreeAndNil(FFullFilesTree);
-
-      Result:= True;
-    end;
-  finally
-    FreeAndNil(FTarWriter);
   end;
 end;
 
@@ -452,6 +501,13 @@ begin
     ArchiveSize := mbFileSize(FMultiArchiveFileSource.ArchiveFileName);
     if ArchiveSize > DoneBytes then
       DoneBytes := ArchiveSize;
+    {
+      the calculation in FillAndCount() does not match the size of the generated archive file,
+      especially when accounting for symlink handling, so this check has been added
+      to prevent reporting an erroneous progress exceeding 100%
+    }
+    if DoneBytes > TotalBytes then
+      TotalBytes:= DoneBytes + 1;
 
     UpdateStatistics(FStatistics);
   end;

@@ -8,7 +8,7 @@ uses
   Classes, SysUtils,
   syncobjs, URIParser,
   LCLProc, Menus, Graphics, ShellCtrls,
-  DCStrUtils,
+  DCStrUtils, DCOSUtils,
   uFile, uDisplayFile, uFileProperty,
   uFileSourceWatcher,
   uFileSourceOperation, uFileSourceOperationTypes, uFileSourceProperty;
@@ -18,6 +18,12 @@ type
   TFileSource = class;
   TFileSourceConnection = class;
   IFileSource = interface;
+
+  {$scopedEnums on}
+  TFileSourceExistsOption = (needFile, needDir);
+  TFileSourceExistsOptions = set of TFileSourceExistsOption;
+  TFileSourceExistsResult = (exists, notExist, notSupported);
+  {$scopedEnums off}
 
   TFileSourceConsultResult = ( fscrSuccess, fscrNotImplemented, fscrNotSupported, fscrCancel );
 
@@ -199,7 +205,7 @@ type
     procedure AddSearchPath( const startPath: String; paths: TStringList );
 
     function CreateDirectory(const Path: String): Boolean;
-    function FileSystemEntryExists(const Path: String): Boolean;
+    function FileSystemEntryExists(const Path: String; const Options: TFileSourceExistsOptions): TFileSourceExistsResult;
     function GetDefaultView(out DefaultView: TFileSourceFields): Boolean;
     function QueryContextMenu(AFiles: TFiles; var AMenu: TPopupMenu): Boolean;
 
@@ -405,7 +411,7 @@ type
     function GetFileSystem: String; virtual;
 
     function CreateDirectory(const Path: String): Boolean; virtual;
-    function FileSystemEntryExists(const Path: String): Boolean; virtual;
+    function FileSystemEntryExists(const Path: String; const Options: TFileSourceExistsOptions): TFileSourceExistsResult; virtual;
 
     function GetCustomIcon(aFile: TFile; AIconSize: Integer; out AIcon: TBitmap): PtrInt; virtual; overload;
     function GetCustomIcon(const path: String; const iconSize: Integer): TBitmap; virtual; overload;
@@ -734,9 +740,11 @@ begin
   Result := False;
 end;
 
-function TFileSource.FileSystemEntryExists(const Path: String): Boolean;
+function TFileSource.FileSystemEntryExists(
+  const Path: String;
+  const Options: TFileSourceExistsOptions): TFileSourceExistsResult;
 begin
-  Result := True;
+  Result := TFileSourceExistsResult.notSupported;
 end;
 
 function TFileSource.GetCustomIcon(aFile: TFile; AIconSize: Integer; out
@@ -881,8 +889,11 @@ begin
 end;
 
 function TFileSource.CreateFileObject(const APath: String): TFile;
+var
+  realPath: String;
 begin
-  Result := CreateFile(APath);
+  realPath:= self.GetRealPath( APath );
+  Result := CreateFile( realPath );
 end;
 
 procedure TFileSource.RetrieveProperties(AFile: TFile; PropertiesToSet: TFilePropertiesTypes; const AVariantProperties: array of String);
@@ -1029,7 +1040,13 @@ end;
 
 function TFileSource.GetDisplayFileName(aFile: TFile): String;
 begin
-  Result:= EmptyStr;
+  if aFile.Name = '..' then begin
+    Result:= EmptyStr
+  end else begin
+    Result:= NormalizeFileName( aFile.Name );
+    if Result = aFile.Name then
+      Result:= EmptyStr;
+  end;
 end;
 
 function TFileSource.GetFileName(aFile: TFile): String;

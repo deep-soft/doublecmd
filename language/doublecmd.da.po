@@ -1565,6 +1565,11 @@ msgstr "Proces-id"
 msgid "Executable Path"
 msgstr "Eksekverbar sti"
 
+#: tfrmfinddlg.actaddtostash.caption
+msgctxt "tfrmfinddlg.actaddtostash.caption"
+msgid "Add to Stash"
+msgstr ""
+
 #: tfrmfinddlg.actcancel.caption
 msgctxt "TFRMFINDDLG.ACTCANCEL.CAPTION"
 msgid "C&ancel"
@@ -2148,6 +2153,7 @@ msgid "Add Plugin"
 msgstr ""
 
 #: tfrmmain.actaddtostash.caption
+msgctxt "tfrmmain.actaddtostash.caption"
 msgid "Add to Stash"
 msgstr ""
 
@@ -2168,6 +2174,14 @@ msgstr "Kort visning"
 #: tfrmmain.actcalculatespace.caption
 msgid "Calculate &Occupied Space"
 msgstr "B&eregn brugt plads..."
+
+#: tfrmmain.actcallplatformfunctions.caption
+msgid "Call platform functions"
+msgstr ""
+
+#: tfrmmain.actcallplatformfunctions.hint
+msgid "Call platform functions (the function to be called is specified by the parameter 'func')"
+msgstr ""
 
 #: tfrmmain.actchangedir.caption
 msgid "Change directory"
@@ -2774,10 +2788,6 @@ msgstr "Åbn mappe i ny &fane"
 #: tfrmmain.actopendrivebyindex.caption
 msgid "Open Drive by Index"
 msgstr "Åbn drev efter indeks"
-
-#: tfrmmain.actopenstash.caption
-msgid "Open Stash"
-msgstr ""
 
 # Kommandoer
 #: tfrmmain.actopenvirtualfilesystemlist.caption
@@ -3432,6 +3442,11 @@ msgstr "&Marker"
 msgctxt "tfrmmain.mnunetwork.caption"
 msgid "&Network"
 msgstr "&Netværk"
+
+#: tfrmmain.mnuopenstash.caption
+msgctxt "tfrmmain.mnuopenstash.caption"
+msgid "Open Stash"
+msgstr ""
 
 # Vis
 #: tfrmmain.mnushow.caption
@@ -4641,6 +4656,10 @@ msgstr ""
 
 #: tfrmoptionscolors.lbldeleted.caption
 msgid "Deleted:"
+msgstr ""
+
+#: tfrmoptionscolors.lbldirselection.caption
+msgid "Directory Selection:"
 msgstr ""
 
 #: tfrmoptionscolors.lblerror.caption
@@ -6871,6 +6890,10 @@ msgstr "Indstil personlige forkortelser:"
 msgid "Sorting"
 msgstr "Sortering"
 
+#: tfrmoptionsfilesviews.lbl1k.caption
+msgid "1K ="
+msgstr ""
+
 # Opsætning  - Indstillinger - Visning
 #: tfrmoptionsfilesviews.lblbyte.caption
 msgid "&Byte:"
@@ -6954,6 +6977,14 @@ msgstr "&Terabyte: "
 #: tfrmoptionsfilesviews.lblupdatedfilesposition.caption
 msgid "&Move updated files:"
 msgstr "F&lyt ændrede filer:"
+
+#: tfrmoptionsfilesviews.rb1000.caption
+msgid "1000"
+msgstr ""
+
+#: tfrmoptionsfilesviews.rb1024.caption
+msgid "1024"
+msgstr ""
 
 # Opsætning - Indstillinger - Visning_ekstra
 #: tfrmoptionsfilesviewscomplement.btnaddattribute.caption
@@ -7360,7 +7391,7 @@ msgid ""
 "This feature requires additional system permission.\n"
 "\n"
 "Enabling it will automatically guide you to the\n"
-"System Settings > Privacy & Security > Accessibility Panel.\n"
+"System Settings > Privacy && Security > Accessibility Panel.\n"
 "\n"
 "Each time a new version of DC is installed, you must first\n"
 "remove DC from the list and then add it back in."
@@ -8157,6 +8188,10 @@ msgstr "&Vis luk-knap på fane"
 #: tfrmoptionstabs.cbtabsshowdriveletter.caption
 msgid "Always show drive letter in tab title"
 msgstr "Vis altid drevbogstav i fanebladet"
+
+#: tfrmoptionstabs.cbtabsunavailablemarker.caption
+msgid "Mark unavailable path in tab title with &a question mark ?"
+msgstr ""
 
 # Opsætning - Indstillinger - Faneblade
 #: tfrmoptionstabs.gbtabs.caption
@@ -9950,6 +9985,14 @@ msgctxt "TFRMSYMLINK.LBLLINKTOCREATE.CAPTION"
 msgid "&Link name"
 msgstr "Navn på linket:"
 
+#: tfrmsyncdirsdlg.actcopypropertieslefttoright.caption
+msgid "Copy file properties -> (left to right)..."
+msgstr ""
+
+#: tfrmsyncdirsdlg.actcopypropertiesrighttoleft.caption
+msgid "Copy file properties <- (right to left)..."
+msgstr ""
+
 #: tfrmsyncdirsdlg.actdeleteboth.caption
 msgid "Delete on both sides"
 msgstr ""
@@ -10034,6 +10077,10 @@ msgstr "&Asymetrisk"
 msgid "by content"
 msgstr "&Efter indhold"
 
+#: tfrmsyncdirsdlg.chkemptydir.caption
+msgid "empty directories"
+msgstr ""
+
 #: tfrmsyncdirsdlg.chkignoredate.caption
 msgid "ignore date"
 msgstr "&Ignorer dato"
@@ -10043,8 +10090,8 @@ msgid "only selected"
 msgstr "&Kun valgte"
 
 #: tfrmsyncdirsdlg.chksubdirs.caption
-msgid "Subdirs"
-msgstr "&Undermapper"
+msgid "subdirs"
+msgstr "&undermapper"
 
 #: tfrmsyncdirsdlg.groupbox1.caption
 msgid "Show:"
@@ -10129,6 +10176,10 @@ msgstr "≠"
 msgid "singles"
 msgstr "Unikke"
 
+#: tfrmsyncdirsdlg.sbunknown.caption
+msgid "?"
+msgstr ""
+
 #: tfrmsyncdirsdlg.statusbar1.panels[0].text
 msgid "Please press \"Compare\" to start"
 msgstr "Klik venligst \"Sammenlign\" for at starte"
@@ -10141,6 +10192,39 @@ msgstr "Synkronisering"
 #: tfrmsyncdirsperformdlg.chkconfirmoverwrites.caption
 msgid "Confirm overwrites"
 msgstr "Bekræft overskrivning"
+
+#: tfrmsyncdirsperformdlg.chkdeleteleftallemptydirs.caption
+msgid "Left: Delete all empty directories"
+msgstr ""
+
+#: tfrmsyncdirsperformdlg.chkdeleterightallemptydirs.caption
+msgctxt "tfrmsyncdirsperformdlg.chkdeleterightallemptydirs.caption"
+msgid "Right: Delete all empty directories"
+msgstr ""
+
+#: tfrmsyncdirsperformdlg.chkverify.caption
+msgid "Verify"
+msgstr ""
+
+#: tfrmsyncdirsselectpropertiesdlg.chkattributes.caption
+msgid "File &attributes"
+msgstr ""
+
+#: tfrmsyncdirsselectpropertiesdlg.chkpermissions.caption
+msgid "&Permissions /  Ownership"
+msgstr ""
+
+#: tfrmsyncdirsselectpropertiesdlg.chktime.caption
+msgid "&Timestamp (date+time)"
+msgstr ""
+
+#: tfrmsyncdirsselectpropertiesdlg.chkxattributes.caption
+msgid "&Extended attributes"
+msgstr ""
+
+#: tfrmsyncdirsselectpropertiesdlg.lbllabel.caption
+msgid "Copy these file properties:"
+msgstr ""
 
 #: tfrmtreeviewmenu.caption
 msgctxt "tfrmtreeviewmenu.caption"

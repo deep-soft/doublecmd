@@ -112,6 +112,7 @@ type
     FFilePropertiesNeeded: TFilePropertiesTypes;
     FFileViewWorkers: TFileViewWorkers;
     FFlags: TFileViewFlags;
+    FPathAvailable: Boolean;     //<en Cached availability of the current path (used by the tab marker)
     FHashedFiles: TBucketList;  //<en Contains pointers to file source files for quick checking if a file object is still valid
     FHashedNames: TStringHashListUtf8;
     FPendingFilesChanges: TFPList;
@@ -445,6 +446,11 @@ type
     procedure Reload(AForced: Boolean);
     procedure ReloadIfNeeded;
     procedure StopWorkers; virtual;
+    {en
+       Re-checks availability of the current path (single stat) and refreshes
+       the tab title, so that the tab marker is up to date.
+    }
+    procedure UpdatePathAvailability;
 
     // For now we use here the knowledge that there are tabs.
     // Config should be independent of that in the future.
@@ -506,6 +512,7 @@ type
     procedure MarkGroup(const sMask: String; bSelect: Boolean; pbCaseSensitive:PBoolean = nil; pbIgnoreAccents: PBoolean = nil; pbWindowsInterpretation: PBoolean = nil; pMarkFileChecks: TPFindFileChecks = nil);
     procedure MarkGroup(bSelect: Boolean; pbCaseSensitive:PBoolean = nil; pbIgnoreAccents: PBoolean = nil; pbWindowsInterpretation: PBoolean = nil; psAttribute:PString = nil);
     procedure OpenActiveFile;
+    procedure UpdateSelection;
     procedure RestoreSelection;
     procedure SaveSelection;
     procedure SaveSelectionToFile(const AFileName: String);
@@ -545,6 +552,7 @@ type
     property FlatView: Boolean read FFlatView write SetFlatView;
     property Path[FileSourceIndex, PathIndex: Integer]: String read GetPath;
     property PathsCount[FileSourceIndex: Integer]: Integer read GetPathsCount;
+    property PathAvailable: Boolean read FPathAvailable;
 
     property Sorting: TFileSortings read FSortings write SetSorting;
     property WatcherActive: Boolean read GetWatcherActive;
@@ -615,7 +623,8 @@ uses
   uShellExecute, fMaskInputDlg, uMasks, DCOSUtils, uOSUtils, DCStrUtils,
   uDCUtils, uDebug, uLng, uShowMsg, uFileSystemFileSource, uFileSourceUtil,
   uFileViewNotebook, uSearchTemplate, uKeyboard, uFileFunctions,
-  fMain, uSearchResultFileSource, uFileSourceProperty, uVfsModule, uFileViewWithPanels;
+  fMain, uSearchResultFileSource, uFileSourceProperty, uVfsModule, uFileViewWithPanels,
+  LCLVersion;
 
 const
   MinimumReloadInterval  = 1000; // 1 second
@@ -684,6 +693,7 @@ begin
   FHistory := TFileViewHistory.Create;
   FSavedSelection:= TStringListEx.Create;
   FLastMark := '*';
+  FPathAvailable := True;
   FLastMarkCaseSensitive := gbMarkMaskCaseSensitive;
   FLastMarkIgnoreAccents := gbMarkMaskIgnoreAccents;
   FFiles := TDisplayFiles.Create(False);
@@ -1018,6 +1028,7 @@ end;
 procedure TFileView.FileSourceFileListLoaded;
 begin
   FLoadingFileListLongTimer.Enabled := False;
+  UpdatePathAvailability;
 end;
 
 procedure TFileView.FileSourceFileListUpdated;
@@ -1105,6 +1116,7 @@ begin
         end;
     end;
     ADisplayFile := TDisplayFile.Create(AFile);
+    ADisplayFile.DisplayName:= FileSource.GetDisplayFileName(AFile);
     FHashedFiles.Add(ADisplayFile, nil);
     FHashedNames.Add(AFileKey, ADisplayFile);
     InsertFile(ADisplayFile, FAllDisplayFiles, NewFilesPosition);
@@ -1160,6 +1172,7 @@ begin
       ADisplayFile.FSFile.Name := NewFileName;
       FHashedNames.Remove(OldFileKey);
       FHashedNames.Add(NewFileKey, ADisplayFile);
+      ADisplayFile.DisplayName:= FileSource.GetDisplayFileName(ADisplayFile.FSFile);
       ADisplayFile.Busy:= [];
       ADisplayFile.Icon:= nil;
       ADisplayFile.IconID := -1;
@@ -1316,6 +1329,7 @@ begin
           Exit;
         end;
     end;
+    ADisplayFile.DisplayName:= FileSource.GetDisplayFileName(AFile);
     ADisplayFile.TextColor := clNone;
     {$IFDEF DARWIN}
     // on macOS, Icon of file maybe changed after updated.
@@ -1763,6 +1777,11 @@ begin
           msgError(rsMsgErrSaveFile + '-' + E.Message);
       end;
   end;
+end;
+
+procedure TFileView.UpdateSelection;
+begin
+  Notify([fvnSelectionChanged]);
 end;
 
 procedure TFileView.RestoreSelection;
@@ -2271,12 +2290,11 @@ begin
           fileNamesList.Add(DragFile.FSFile.FullPath);
 
         // Initiate external drag&drop operation.
+        // Note that this does not necessarily block until the drag has finished:
+        // on GTK and Cocoa the drag session is asynchronous and this returns
+        // right after the drag has been started. Anything that has to happen
+        // after the drop belongs into the drag-end event, not here.
         Result := DragDropSource.DoDragDrop(fileNamesList, MouseButton, ScreenStartPoint);
-
-        // Refresh source file panel after drop to (possibly) another application
-        // (files could have been moved for example).
-        // 'draggedFileItem' is invalid after this.
-        Reload;
       end;
 
     finally
@@ -2728,11 +2746,24 @@ begin
     end;
     if TFileSystemFileSource.ClassNameIs(aFileSource.ClassName) then
     begin
-      // Go to upper directory if current doesn't exist
-      sPath := GetDeepestExistingPath(FHistory.CurrentPath);
-      if Length(sPath) = 0 then sPath := mbGetCurrentDir;
-      if not mbCompareFileNames(sPath, FHistory.CurrentPath) then
-        FHistory.Add(aFileSource, sPath);
+      if (fvfDelayLoadingFiles in Flags) then
+      begin
+        // The tab is not being loaded yet (e.g. inactive tab at startup).
+        // Keep the saved path even if the target is temporarily unavailable
+        // (removable media, network share): correcting it here would make the
+        // corrected path the saved one. Only cache the path availability for
+        // the tab marker ('?' on the tab title).
+        FPathAvailable := mbFileSystemEntryExists(FHistory.CurrentPath);
+      end
+      else
+      begin
+        // Go to upper directory if current doesn't exist
+        sPath := GetDeepestExistingPath(FHistory.CurrentPath);
+        if Length(sPath) = 0 then sPath := mbGetCurrentDir;
+        if not mbCompareFileNames(sPath, FHistory.CurrentPath) then
+          FHistory.Add(aFileSource, sPath);
+        FPathAvailable := True;
+      end;
     end;
   end;
 
@@ -2768,6 +2799,9 @@ begin
     OpenDialog.DefaultExt := '.txt';
     OpenDialog.Filter     := '*.txt|*.txt';
     OpenDialog.FileName   := AFileName;
+{$if lcl_fullversion >= 4990000}
+    OpenDialog.OptionsEx:= [];
+{$endif}
     if ((AFileName <> EmptyStr) and mbFileExists(AFileName)) or OpenDialog.Execute then
       try
         FSavedSelection.LoadFromFile(OpenDialog.FileName);
@@ -2979,6 +3013,7 @@ begin
   UpdateTitle;
 
   MakeFileSourceFileList;
+  UpdatePathAvailability;
 end;
 
 procedure TFileView.ChangePathToParent(AllowChangingFileSource: Boolean);
@@ -3412,10 +3447,21 @@ begin
   FileSource.GetWatcher.UpdateWatch;
 end;
 
+procedure TFileView.UpdatePathAvailability;
+begin
+  if Assigned(FileSource) and TFileSystemFileSource.ClassNameIs(FileSource.ClassName) then
+    FPathAvailable := mbFileSystemEntryExists(CurrentPath)
+  else
+    FPathAvailable := True;
+  if Parent is TFileViewPage then
+    TFileViewPage(Parent).UpdateTitle;
+end;
+
 procedure TFileView.ActivateEvent(Sender: TObject);
 begin
   SetFlags(Flags - [fvfDelayLoadingFiles]);
   ReloadIfNeeded;
+  UpdatePathAvailability;
 end;
 
 function TFileView.CheckIfDelayReload: Boolean;

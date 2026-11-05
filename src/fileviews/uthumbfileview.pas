@@ -89,6 +89,7 @@ type
     FThumbnailManager: TThumbnailManager;
     procedure ThumbnailsRetrieverOnAbort(AStart: Integer; AList: TFPList);
     procedure ThumbnailsRetrieverOnUpdate(const UpdatedFile: TDisplayFile; const UserData: Pointer);
+    procedure dgPanelMouseWheel(Sender: TObject; Shift: TShiftState; WheelDelta: Integer; MousePos: TPoint; var Handled: Boolean);
   protected
     procedure CreateDefault(AOwner: TWinControl); override;
     procedure AfterChangePath; override;
@@ -553,7 +554,7 @@ var
                                     iTextTop - gIconsSize - 2
                                     );
 
-    s:= AFile.DisplayStrings[0];
+    s:= AFile.DisplayName;
     s:= FitFileName(s, Canvas, AFile.FSFile, aRect.Width - 4);
 
     Canvas.TextOut(aRect.Left + 2, iTextTop - 1, s);
@@ -578,9 +579,6 @@ begin
       params.row:= aRow;
       params.displayFile:= aFile;
       params.focused:= (gdSelected in aState) and FThumbView.Active;
-
-      if AFile.DisplayStrings.Count = 0 then
-        FThumbView.MakeColumnsStrings(AFile);
 
       PrepareColors(AFile, aCol, aRow, aRect, aState);
 
@@ -661,12 +659,25 @@ begin
   end;
 end;
 
+procedure TThumbFileView.dgPanelMouseWheel(Sender: TObject; Shift: TShiftState;
+  WheelDelta: Integer; MousePos: TPoint; var Handled: Boolean);
+begin
+  // Always scroll by one row
+  if WheelDelta < 0 then
+    WheelDelta:= dgPanel.DefaultRowHeight
+  else begin
+    WheelDelta:= -dgPanel.DefaultRowHeight;
+  end;
+  Handled:= TThumbDrawGrid(dgPanel).TrySmoothScrollBy(0, WheelDelta);
+end;
+
 procedure TThumbFileView.CreateDefault(AOwner: TWinControl);
 begin
   inherited CreateDefault(AOwner);
 
   tmMouseScroll.Interval := 200;
   FBitmapList:= TBitmapList.Create(True);
+  dgPanel.OnMouseWheel:= @dgPanelMouseWheel;
   FThumbnailManager:= TThumbnailManager.Create(self, gColors.FilePanel^.BackColor);
 
   {$IFDEF DARWIN}
@@ -779,6 +790,9 @@ end;
 procedure TThumbFileView.ShowRenameFileEdit(
   var aFile: TFile; const withExt: Boolean);
 begin
+  if aFile.Name = EmptyStr then
+    Exit;;
+
   if not edtRename.Visible then
   begin
     edtRename.Font.Name  := gFonts[dcfMain].Name;

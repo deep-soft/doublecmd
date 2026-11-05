@@ -217,12 +217,9 @@ begin
 end;
 {$ELSEIF DEFINED(DARWIN)}
 begin
-  LinkTarget:= TDarwinFileUtil.resolveAlias(FileName);
-  if mbCompareFileNames(FileName, LinkTarget) then
-    Result:= False
-  else begin
+  Result:= TDarwinFileUtil.resolveAlias(FileName, LinkTarget);
+  if Result then
     Result:= mbDirectoryExists(LinkTarget);
-  end;
 end;
 {$ELSEIF DEFINED(UNIX)}
 begin
@@ -513,6 +510,10 @@ begin
   if (sbfs.fstype = RAMFS_MAGIC) then
   begin
     Exit(GetFreeMem(FreeSize, TotalSize));
+  end;
+  if (sbfs.frsize > 0) then
+  begin
+    sbfs.bsize:= sbfs.frsize;
   end;
 {$ENDIF}
   if (sbfs.blocks = 0) then Exit(False);

@@ -97,6 +97,11 @@ type
     function OnExDragOver(var DropEffect: TDropEffect; ScreenPoint: TPoint): Boolean;
     function OnExDrop(const FileNamesList: TStringList; DropEffect: TDropEffect; ScreenPoint: TPoint): Boolean;
     function OnExDragLeave: Boolean;
+    {en
+       Returns the panel that started the external dragging operation that is
+       currently in progress, or nil if it was started by another application.
+    }
+    function GetExternalDragSourcePanel: TFileView;
 
     procedure SetMainControl(AValue: TWinControl);
     procedure tmContextMenuTimer(Sender: TObject);
@@ -105,6 +110,10 @@ type
     // If internal dragging is currently in effect, this function
     // stops internal dragging and starts external.
     procedure TransformDraggingToExternal(ScreenPoint: TPoint);
+    // Starts an external (system) dragging operation immediately, without
+    // going through internal dragging first. Used on platforms that cannot
+    // transform a running internal drag into an external one.
+    procedure StartDraggingExternal(AFile: TDisplayFile; X, Y: Integer);
 
     procedure edtRenameEnter(Sender: TObject);
     procedure edtRenameExit(Sender: TObject);
@@ -142,6 +151,9 @@ type
     FDragFileIndex: PtrInt;
     FDropFileIndex: PtrInt;
     FStartDrag: Boolean;
+    // True while an external dragging operation started by this
+    // panel is running (MainControl.Dragging stays False in that case).
+    FExternalDragging: Boolean;
     tmContextMenu: TTimer;
     tmMouseScroll: TTimer;
     // Needed for rename on mouse
@@ -439,6 +451,7 @@ begin
             begin
               OldIndex:= GetActiveFileIndex;
               FFiles[OldIndex].FSFile.Name:= NewFileName;
+              FFiles[OldIndex].DisplayName:= FileSource.GetDisplayFileName(FFiles[OldIndex].FSFile);
               DoFileUpdated(FFiles[OldIndex], [fpName]);
             end;
             SetActiveFile(Index);
@@ -515,6 +528,7 @@ begin
   FLastDoubleClickTime := Now;
 {$ENDIF}
   FStartDrag := False;
+  FExternalDragging := False;
 
   inherited CreateDefault(AOwner);
 
@@ -523,7 +537,7 @@ begin
   edtRename.TabStop := False;
   edtRename.AutoSize := False;
 {$IFDEF LCL_VER_499}
-  edtRename.Edit.VerticalAlignment:= tlCenter;
+  edtRename.Edit.Options:= [teoEnableTextLayout];
 {$ENDIF}
 {$IFDEF LCLWIN32}
   edtRename.onKeyDown:=@edtRenameKeyDown;
@@ -685,7 +699,7 @@ begin
   // Register as drag&drop source and target.
   FDragDropSource := uDragDropEx.CreateDragDropSource(AControl);
   if Assigned(FDragDropSource) then
-    FDragDropSource.RegisterEvents(nil, nil, @OnExDragEnd);
+    FDragDropSource.RegisterEvents(@OnExDragBegin, nil, @OnExDragEnd);
 
   FDragDropTarget := uDragDropEx.CreateDragDropTarget(AControl);
   if Assigned(FDragDropTarget) then
@@ -983,7 +997,7 @@ begin
   if not AtFileList then
     Exit;
 
-{$IF DEFINED(LCLWIN32)}
+{$IF DEFINED(LCLWIN32) OR DEFINED(LCLGTK3) OR DEFINED(LCLQT5) OR DEFINED(LCLQT6)}
   FMouseFocus:= MainControl.Focused;
   SetFocus;
 {$ELSEIF DEFINED(LCLCOCOA)}
@@ -1140,7 +1154,10 @@ begin
 
   // If dragging is currently in effect, the window has mouse capture and
   // we can retrieve the window over which the mouse cursor currently is.
-  if MainControl.Dragging and uDragDropEx.IsExternalDraggingSupported then
+  // Where the widgetset cannot report either (Wayland), dragging has already
+  // been started as external in the first place, see StartDraggingExternal.
+  if MainControl.Dragging and uDragDropEx.IsExternalDraggingSupported and
+     uDragDropEx.IsDragTransformSupported then
   begin
     Point := MainControl.ClientToScreen(Classes.Point(X, Y));
 
@@ -1149,7 +1166,6 @@ begin
     begin
       // If result is 0 then the window belongs to another process
       // and we transform intra-process dragging into inter-process dragging.
-
       TransformDraggingToExternal(Point);
     end;
   end
@@ -1180,9 +1196,19 @@ begin
         // Check if valid item is being dragged.
         if IsItemValid(AFile) then
         begin
-          MainControl.BeginDrag(False);
-          // Restore selection of active file
-          if (FSelectedCount > 0) and (not AFile.Selected) then MarkFile(AFile, True);
+          if uDragDropEx.IsExternalDraggingSupported and
+             (not uDragDropEx.IsDragTransformSupported) then
+          begin
+            // External dragging blocks until the drop, so the selection has to
+            // be in its final state before the operation is started.
+            if (FSelectedCount > 0) and (not AFile.Selected) then MarkFile(AFile, True);
+            StartDraggingExternal(AFile, X, Y);
+          end
+          else begin
+            MainControl.BeginDrag(False);
+            // Restore selection of active file
+            if (FSelectedCount > 0) and (not AFile.Selected) then MarkFile(AFile, True);
+          end;
         end;
       end;
     end;
@@ -1195,7 +1221,8 @@ begin
   end;
   // Show file info tooltip.
   if ShowHint and
-     not MainControl.Dragging and ([ssLeft, ssMiddle, ssRight] * Shift = []) then
+     not (MainControl.Dragging or FExternalDragging) and
+     ([ssLeft, ssMiddle, ssRight] * Shift = []) then
     begin
       FileIndex := GetFileIndexFromCursor(X, Y, AtFileList);
       if FileIndex <> FHintFileIndex then
@@ -1209,7 +1236,8 @@ begin
 
   // A single click starts programs and opens files
   if (gMouseSingleClickStart in [1..3]) and (FMainControlMouseDown = False) and
-     (Shift * [ssShift, ssAlt, ssModifier] = []) and (not MainControl.Dragging) then
+     (Shift * [ssShift, ssAlt, ssModifier] = []) and
+     (not (MainControl.Dragging or FExternalDragging)) then
   begin
     FileIndex := GetFileIndexFromCursor(X, Y, AtFileList);
     if IsFileIndexInRange(FileIndex) and
@@ -1307,7 +1335,7 @@ begin
   if AFile.FSFile.Name = '..' then Exit;
 
   HintInfo^.HintStr:= FileSource.GetFileName( AFile.FSFile );
-  sHint:= GetFileInfoToolTip(FileSource, AFile.FSFile);
+  sHint:= GetFileInfoToolTip(FileSource, AFile);
   if (sHint <> EmptyStr) then
     HintInfo^.HintStr:= HintInfo^.HintStr + LineEnding + sHint;
 
@@ -1353,38 +1381,50 @@ var
   currentPoint: TPoint;
 {$ENDIF}
 begin
+  FExternalDragging := False;
+  uDragDropEx.ExternalDragSourceControl := nil;
+
+  // Refresh source file panel after the drop to (possibly) another application
+  // (files could have been moved for example). This has to be done here, when
+  // the drag has really ended, and not right after starting it: on GTK and
+  // Cocoa the drag session is asynchronous, so TFileView.BeginDragExternal()
+  // returns long before the user has dropped anything.
+  try
 {$IF DEFINED(MSWINDOWS)}
-  // On windows dragging can be transformed back into internal.
-  // Check if drag was aborted due to mouse moving back into
-  // the application window or the user just cancelled it.
-  if TransformDragging and (FDragDropSource.GetLastStatus = DragDropAborted) then
-  begin
-    // Transform to internal dragging again.
+    // On windows dragging can be transformed back into internal.
+    // Check if drag was aborted due to mouse moving back into
+    // the application window or the user just cancelled it.
+    if TransformDragging and (FDragDropSource.GetLastStatus = DragDropAborted) then
+    begin
+      // Transform to internal dragging again.
 
-    // Save current mouse position.
-    GetCursorPos(currentPoint);
+      // Save current mouse position.
+      GetCursorPos(currentPoint);
 
-    // Temporarily set cursor position to the point where the drag was started
-    // so that DragManager can properly read the control being dragged.
-    startPoint := MainControl.ClientToScreen(FDragStartPoint);
-    SetCursorPos(startPoint.X, startPoint.Y);
+      // Temporarily set cursor position to the point where the drag was started
+      // so that DragManager can properly read the control being dragged.
+      startPoint := MainControl.ClientToScreen(FDragStartPoint);
+      SetCursorPos(startPoint.X, startPoint.Y);
 
-    // Begin internal dragging.
-    MainControl.BeginDrag(True);
+      // Begin internal dragging.
+      MainControl.BeginDrag(True);
 
-    // Move cursor back.
-    SetCursorPos(currentPoint.X, currentPoint.Y);
+      // Move cursor back.
+      SetCursorPos(currentPoint.X, currentPoint.Y);
 
-    // Clear flag.
-    TransformDragging := False;
+      // Clear flag.
+      TransformDragging := False;
 
-    Exit(True);
-  end;
+      Exit(True);
+    end;
 {$ENDIF}
 
-  ClearAfterDragDrop;
+    ClearAfterDragDrop;
 
-  Result := True;
+    Result := True;
+  finally
+    Reload;
+  end;
 end;
 
 function TFileViewWithMainCtrl.OnExDragEnter(var DropEffect: TDropEffect; ScreenPoint: TPoint): Boolean;
@@ -1409,6 +1449,19 @@ begin
   Result := True;
 
   ClientPoint := MainControl.ScreenToClient(ScreenPoint);
+
+  // A drag that started in one of this application's own panels keeps the
+  // rules internal dragging has always had -- which file may be dropped onto
+  // which, and the drop highlight. Reuse the handler that provides them rather
+  // than restating the rules here.
+  if Assigned(uDragDropEx.ExternalDragSourceControl) then
+  begin
+    Result := False;
+    MainControlDragOver(MainControl, uDragDropEx.ExternalDragSourceControl,
+                        ClientPoint.X, ClientPoint.Y, dsDragMove, Result);
+    Exit;
+  end;
+
   FileIndex := GetFileIndexFromCursor(ClientPoint.x, ClientPoint.y, AtFileList);
 
   if IsFileIndexInRange(FileIndex) then
@@ -1431,29 +1484,56 @@ function TFileViewWithMainCtrl.OnExDrop(const FileNamesList: TStringList; DropEf
 var
   AFiles: TFiles = nil;
   DropParams: TDropParams;
+  SourcePanel: TFileView = nil;
 begin
   Result := False;
-  if FileNamesList.Count > 0 then
+
+  // When the drag started here, the drop is an internal one and has to carry
+  // its source panel, or it would be treated as coming from another program.
+
+  // A drag started by this application carries the full source context, and it
+  // has to be preserved. Rebuilding the files from their names would pin them
+  // to the local file system and silently turn a drag out of an archive or a
+  // remote file source into a copy of non-existing local paths.
+
+  SourcePanel := GetExternalDragSourcePanel;
+
+  if Assigned(SourcePanel) then
+  begin
+    AFiles := SourcePanel.CloneSelectedOrActiveFiles
+  end
+  else if FileNamesList.Count > 0 then
   try
     AFiles := TFileSystemFileSource.CreateFilesFromFileList(
         ExtractFilePath(FileNamesList[0]), FileNamesList);
-    try
-      DropParams := TDropParams.Create(
-        AFiles, DropEffect, ScreenPoint, True,
-        nil, Self, Self.FileSource, Self.CurrentPath);
-
-      frmMain.DropFiles(DropParams);
-
-      Result := True;
-    finally
-      FreeAndNil(AFiles);
-    end;
   except
     on e: EFileNotFound do
       MessageDlg(e.Message, mtError, [mbOK], 0);
   end;
 
+  if Assigned(AFiles) then
+  try
+    DropParams := TDropParams.Create(
+      AFiles, DropEffect, ScreenPoint, True,
+      SourcePanel, Self, Self.FileSource, Self.CurrentPath);
+
+    frmMain.DropFiles(DropParams);
+
+    Result := True;
+  finally
+    FreeAndNil(AFiles);
+  end;
+
   SetDropFileIndex(-1);
+end;
+
+function TFileViewWithMainCtrl.GetExternalDragSourcePanel: TFileView;
+begin
+  if Assigned(uDragDropEx.ExternalDragSourceControl) and
+     (uDragDropEx.ExternalDragSourceControl.Parent is TFileView) then
+    Result:= TFileView(uDragDropEx.ExternalDragSourceControl.Parent)
+  else
+    Result := nil;
 end;
 
 procedure TFileViewWithMainCtrl.SetDropFileIndex(NewFileIndex: PtrInt);
@@ -1660,6 +1740,30 @@ begin
     end;
   end;
   FRenameFileIndex := -1;
+end;
+
+procedure TFileViewWithMainCtrl.StartDraggingExternal(AFile: TDisplayFile; X,
+  Y: Integer);
+begin
+  // A drag has to be handed over to the widgetset right here, from inside the
+  // mouse event handler that crossed the drag threshold. Starting it later is
+  // not possible where an internal drag cannot be transformed into an external
+  // one: without a screen wide pointer grab the application stops receiving
+  // mouse events the moment the cursor leaves its own window, so it would
+  // never notice that the drag has to leave the application at all.
+
+  // The nested event loop below keeps delivering mouse events to this control,
+  // so guard against starting a second operation on top of this one.
+  if FExternalDragging then Exit;
+
+  FExternalDragging := True;
+
+  // Let drop targets within this application recognize
+  // their own drag and recover the source panel from it.
+  uDragDropEx.ExternalDragSourceControl := MainControl;
+
+  BeginDragExternal(AFile, FDragDropSource, FMainControlLastMouseButton,
+                    MainControl.ClientToScreen(Classes.Point(X, Y)));
 end;
 
 procedure TFileViewWithMainCtrl.TransformDraggingToExternal(ScreenPoint: TPoint);
