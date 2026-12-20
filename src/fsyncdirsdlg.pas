@@ -104,13 +104,13 @@ type
     _running: Boolean;
 
     constructor Create;
-    procedure enter(const state: TSyncDirsDlgState);
-    procedure stop;
-    procedure reset;
+    procedure enter(const state: TSyncDirsDlgState); inline;
+    procedure stop; inline;
+    procedure reset; inline;
 
-    function isInState(const state: TSyncDirsDlgState): Boolean;
-    function isRunningInState(const state: TSyncDirsDlgState): Boolean;
-    function isRunning: Boolean;
+    function isInState(const state: TSyncDirsDlgState): Boolean; inline;
+    function isRunningInState(const state: TSyncDirsDlgState): Boolean; inline;
+    function isRunning: Boolean; inline;
   end;
 
   { TSyncDirsDlgProgressHelper }
@@ -290,7 +290,7 @@ type
     function createFilterFlags: TFilterFlags;
     function createSelectionIndexes: TIntegerList;
 
-    procedure toggleSelectionAction;
+    procedure toggleSelectionAction; inline;
     procedure setSelectionAction(const newAction: TSyncRecState);
 
     function stopOperation: Boolean;
@@ -393,7 +393,8 @@ procedure ShowSyncDirsDlg(FileView1, FileView2: TFileView);
 implementation
 
 uses
-  fMain, uDebug, fDiffer, fSyncDirsPerformDlg, fSyncDirsSelectPropertiesDlg,
+  fMain, uDebug, fDiffer,
+  fSyncDirsPerformDlg, fSyncDirsSelectPropertiesDlg, fSelectFileProperties,
   uGlobs, LCLType, LazUTF8, LazFileUtils,
   uFileSystemFileSource, DCDateTimeUtils,
   uDCUtils, uFileSourceOperationTypes, uShowForm, uAdministrator,
@@ -742,15 +743,14 @@ begin
         FFileCountProgressHelper.close;
 
       synchronizer.sync( syncFlags );
-
-      EnableControls(True);
-      btnCompare.Click;
     end;
   finally
     if FState.isInState(sddsSynchronizing) then begin
       FFileSizeProgressHelper.close;
       FFileCountProgressHelper.close;
+      EnableControls(True);
       FState.reset;
+      btnCompare.Click;
     end;
     synchronizer.Free;
     Free;
@@ -1485,21 +1485,23 @@ procedure TfrmSyncDirsDlg.doCopyProperties(const targetSide: TDoubleSide);
   function selectProperties: TCopyAttributesOptions;
   var
     dialog: TfrmSyncDirsSelectPropertiesDlg;
+    properties: TfrmSelectFileProperties;
   begin
     Result:= [];
     dialog:= TfrmSyncDirsSelectPropertiesDlg.Create(nil);
-    dialog.chkTime.Checked:= gOperationOptionCopyTime;
-    dialog.chkAttributes.Checked:= gOperationOptionCopyAttributes;
-    dialog.chkPermissions.Checked:= gOperationOptionCopyOwnership or gOperationOptionCopyPermissions;
-    dialog.chkXAttributes.Checked:= gOperationOptionCopyXattributes;
+    properties:= dialog.frmProperties;
+    properties.chkTime.Checked:= gOperationOptionCopyTime;
+    properties.chkAttributes.Checked:= gOperationOptionCopyAttributes;
+    properties.chkPermissions.Checked:= gOperationOptionCopyOwnership or gOperationOptionCopyPermissions;
+    properties.chkXAttributes.Checked:= gOperationOptionCopyXattributes;
     if dialog.ShowModal = mrOK then begin
-      if dialog.chkTime.Checked then
+      if properties.chkTime.Checked then
         Include(Result, caoCopyTime);
-      if dialog.chkAttributes.Checked then
+      if properties.chkAttributes.Checked then
         Include(Result, caoCopyAttributes);
-      if dialog.chkPermissions.Checked then
+      if properties.chkPermissions.Checked then
         Result:= Result + [caoCopyPermissions, caoCopyOwnership];
-      if dialog.chkXAttributes.Checked then
+      if properties.chkXAttributes.Checked then
         Include(Result, caoCopyXattributes);
     end;
     dialog.Free;
@@ -1519,17 +1521,17 @@ begin
     indexes:= self.createSelectionIndexes;
 
     FState.enter(sddsCopyingProperties);
+    EnableControls(False);
     FFileSizeProgressHelper.close;
     FFileCountProgressHelper.open(rsOperSettingProperty, FFilteredList.countBothSides(indexes));
-    EnableControls(False);
 
     commonService.copyProperties(indexes, targetSide, attrs);
 
     self.MainDrawGrid.Invalidate;
-    EnableControls(True);
   finally
     if FState.isInState(sddsCopyingProperties) then begin
       FFileCountProgressHelper.close;
+      EnableControls(True);
       FState.reset;
     end;
     commonService.Free;
@@ -1565,9 +1567,9 @@ begin
   HeaderDG.Enabled:= False;
   GroupBox1.Enabled:= False;
   MainDrawGrid.PopupMenu:= nil;
+  pnlProgress.Visible:= True;
   FFileSizeProgressHelper.open(rsDiffComparing, 100);
   FFileCountProgressHelper.close;
-  pnlProgress.Visible:= True;
 end;
 
 procedure TfrmSyncDirsDlg.onCheckContentThreadFinish;
@@ -1698,21 +1700,21 @@ begin
 
     if MessageDlg(Message, mtWarning, [mbYes, mbNo], 0, mbYes) = mrYes then begin
       FState.enter(sddsDeletingFiles);
+      EnableControls(False);
       FFileSizeProgressHelper.close;
       FFileCountProgressHelper.open(rsOperDeleting, FDeleteStatistics.TotalFiles);
-      EnableControls(False);
 
       fullyDone:= commonService.delete(indexes, ALeft, ARight);
       if fullyDone then
         self.FillFoundItemsDG;
 
-      EnableControls(True);
       if NOT fullyDone then
         btnCompare.Click;
     end;
   finally
     if FState.isInState(sddsDeletingFiles) then begin
       FFileCountProgressHelper.close;
+      EnableControls(True);
       FState.reset;
     end;
     commonService.Free;

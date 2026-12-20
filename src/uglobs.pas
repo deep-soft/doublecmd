@@ -91,7 +91,10 @@ type
   { How initially progress is shown for file operations }
   TFileOperationsProgressKind = (fopkSeparateWindow, fopkSeparateWindowMinimized, fopkOperationsPanel);
   { Operations with confirmation }
-  TFileOperationsConfirmation = (focCopy, focMove, focDelete, focDeleteToTrash, focVerifyChecksum, focTestArchive);
+  TFileOperationsConfirmation = (
+    focCopy, focMove,
+    focDelete, focDeleteToTrash, focDeleteReadOnly, focDeleteHiddenSystem,
+    focVerifyChecksum, focTestArchive);
   TFileOperationsConfirmations = set of TFileOperationsConfirmation;
 
   { Multi-Rename }
@@ -177,7 +180,7 @@ procedure SetGlob1KBase(const value: UInt64);
 
 const
   { Default hotkey list version number }
-  hkVersion = 72;
+  hkVersion = 73;
   // 72 - In "Viewer" and "Editor" context, for macOS, added:
   //      "Cmd+G" for Find Next
   //      "Cmd+L" for Goto Line
@@ -236,7 +239,13 @@ const
   // 14 -  Move some colors to colors.json
   // 15 -  Move custom columns colors to colors.json
   // 16 -  Move DirectoryHotList to localconfig.xml
-  ConfigVersion = 16;
+  // 17 -  add focDeleteReadOnly/focDeleteHiddenSystem to gFileOperationsConfirmations, and they need to be enabled by default
+  // 18 -  fixed terminal parameters
+  ConfigVersion = 18;
+
+  twmSingle = 0;
+  twmPerPanel = 1;
+  twmPerTab = 2;
 
   COLORS_JSON = 'colors.json';
 
@@ -314,6 +323,13 @@ var
   gShortFormatDriveInfo: Boolean;
   gDrivesListButtonOptions: TDrivesListButtonOptions;
   gSeparateTree: Boolean;
+  // 0 = Detach, 1 = Sync Panel->Terminal, 2 = Sync Terminal->Panel
+  gTermSyncModeLeft: Integer;
+  gTermSyncModeRight: Integer;
+  gTermSyncDirLeft: Integer;
+  gTermSyncDirRight: Integer;
+
+  gTermWindowMode: Integer;
 
   { Toolbar }
   gMiddleToolBarFlat,
@@ -1164,6 +1180,14 @@ begin
           Remove(HMHotKey);
         end;
       end;
+      if HotMan.Version < 73 then
+      begin
+        HMHotKey:= FindByCommand('cm_CopyFullNamesToClip');
+        if Assigned(HMHotKey) and HMHotKey.SameShortcuts(['Ctrl+Shift+C']) then
+        begin
+          Remove(HMHotKey);
+        end;
+      end;
 
       AddIfNotExists(['F1'],[],'cm_HelpIndex');
       AddIfNotExists(['F2','','',
@@ -1227,7 +1251,6 @@ begin
       AddIfNotExists(['Ctrl+Alt+Enter'],[],'cm_ShellExecute');
       AddIfNotExists(['Ctrl+Shift+A'],[],'cm_ShowTabsList');
       AddIfNotExists(['Ctrl+Shift+B'],[],'cm_FlatViewSel');
-      AddIfNotExists(['Ctrl+Shift+C'],[],'cm_CopyFullNamesToClip');
       AddIfNotExists(['Ctrl+Shift+D'],[],'cm_ConfigDirHotList');
       AddIfNotExists(['Ctrl+Shift+H'],[],'cm_HorizontalFilePanels');
       AddIfNotExists(['Ctrl+Shift+X'],[],'cm_CopyNamesToClip');
@@ -1321,6 +1344,7 @@ begin
       AddIfNotExists(['Ctrl+Shift+Home'],[],'cm_ChangeDirToHome');
       AddIfNotExists(['Ctrl+Left'],[],'cm_TransferLeft');
       AddIfNotExists(['Ctrl+Right'],[],'cm_TransferRight');
+      AddIfNotExists(['Ctrl+Shift+C'],[],'cm_CopyFullNamesToClip');
 
       if HotMan.Version < 46 then
       begin
@@ -2035,6 +2059,11 @@ begin
   gCmdLine := True;
   gLogWindow := False;
   gTermWindow := False;
+  gTermWindowMode := twmSingle;
+  gTermSyncModeLeft := 0; // Detach
+  gTermSyncModeRight := 0; // Detach
+  gTermSyncDirLeft := 1;
+  gTermSyncDirRight := 1;
   gKeyButtons := True;
   gInterfaceFlat := True;
   gDriveInd := False;
@@ -2087,7 +2116,7 @@ begin
   gNtfsHourTimeDelay := False;
   gAutoExtractOpenMask := EmptyStr;
   gFileOperationsProgressKind := fopkSeparateWindow;
-  gFileOperationsConfirmations := [focCopy, focMove, focDelete, focDeleteToTrash];
+  gFileOperationsConfirmations := [focCopy, focMove, focDelete, focDeleteToTrash, focDeleteReadOnly, focDeleteHiddenSystem];
   gFileOperationDuration := -1;
 
   { Multi-Rename }
@@ -2792,6 +2821,14 @@ begin
       gRunInTermStayOpenCmd := GetValue(Node, 'RunInTerminalStayOpenCmd', RunInTermStayOpenCmd);
       gRunInTermStayOpenParams := GetValue(Node, 'RunInTerminalStayOpenParams', RunInTermStayOpenParams);
 
+      if LoadedConfigVersion < 18 then
+      begin
+        gRunInTermCloseParams:= StringReplace(gRunInTermCloseParams, '"{command}"', '{command}', [rfIgnoreCase]);
+        gRunInTermCloseParams:= StringReplace(gRunInTermCloseParams, '''{command}''', '{command}', [rfIgnoreCase]);
+        gRunInTermStayOpenParams:= StringReplace(gRunInTermStayOpenParams, '"{command}"', '{command}', [rfIgnoreCase]);
+        gRunInTermStayOpenParams:= StringReplace(gRunInTermStayOpenParams, '''{command}''', '{command}', [rfIgnoreCase]);
+      end;
+
       gOnlyOneAppInstance := GetValue(Node, 'OnlyOneAppInstance', gOnlyOneAppInstance);
       gLynxLike := GetValue(Node, 'LynxLike', gLynxLike);
       gForceFunctionKey := GetValue(Node, 'ForceFunctionKey', gForceFunctionKey);
@@ -2974,6 +3011,14 @@ begin
       gCmdLine := GetValue(Node, 'CmdLine', gCmdLine);
       gLogWindow := GetValue(Node, 'LogWindow', gLogWindow);
       gTermWindow := GetValue(Node, 'TermWindow', gTermWindow);
+      if GetValue(Node, 'TermWindowSplit', False) then
+        gTermWindowMode := twmPerPanel
+      else
+        gTermWindowMode := GetValue(Node, 'TermWindowMode', gTermWindowMode);
+      gTermSyncModeLeft := GetValue(Node, 'TermSyncModeLeft', gTermSyncModeLeft);
+      gTermSyncModeRight := GetValue(Node, 'TermSyncModeRight', gTermSyncModeRight);
+      gTermSyncDirLeft := GetValue(Node, 'TermSyncDirLeft', gTermSyncDirLeft);
+      gTermSyncDirRight := GetValue(Node, 'TermSyncDirRight', gTermSyncDirRight);
       gKeyButtons := GetValue(Node, 'KeyButtons', gKeyButtons);
       gInterfaceFlat := GetValue(Node, 'InterfaceFlat', gInterfaceFlat);
       gDriveFreeSpace := GetValue(Node, 'DriveFreeSpace', gDriveFreeSpace);
@@ -3073,6 +3118,12 @@ begin
       gSearchDefaultTemplate := GetValue(Node, 'SearchDefaultTemplate', gSearchDefaultTemplate);
       gFileOperationsProgressKind := TFileOperationsProgressKind(GetValue(Node, 'ProgressKind', Integer(gFileOperationsProgressKind)));
       gFileOperationsConfirmations := TFileOperationsConfirmations(GetValue(Node, 'Confirmations', Integer(gFileOperationsConfirmations)));
+      if (LoadedConfigVersion < 17) then
+      begin
+        Include(gFileOperationsConfirmations, focDeleteReadOnly);
+        Include(gFileOperationsConfirmations, focDeleteHiddenSystem);
+      end;
+
       // Operations sounds
       SubNode := Node.FindNode('Sounds');
       if Assigned(SubNode) then
@@ -3694,6 +3745,11 @@ begin
     SetValue(Node, 'CmdLine', gCmdLine);
     SetValue(Node, 'LogWindow', gLogWindow);
     SetValue(Node, 'TermWindow', gTermWindow);
+    SetValue(Node, 'TermWindowMode', gTermWindowMode);
+    SetValue(Node, 'TermSyncModeLeft', gTermSyncModeLeft);
+    SetValue(Node, 'TermSyncModeRight', gTermSyncModeRight);
+    SetValue(Node, 'TermSyncDirLeft', gTermSyncDirLeft);
+    SetValue(Node, 'TermSyncDirRight', gTermSyncDirRight);
     SetValue(Node, 'KeyButtons', gKeyButtons);
     SetValue(Node, 'InterfaceFlat', gInterfaceFlat);
     SetValue(Node, 'DriveFreeSpace', gDriveFreeSpace);

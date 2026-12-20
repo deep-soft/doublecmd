@@ -52,10 +52,10 @@ type
     class function consultCopyOperation(var params: TFileSourceConsultParams): Boolean;
     class function consultAndConfirmCopyOperation(var params: TFileSourceConsultParams): Boolean;
     class function supportsSyncDirs(const sourceFS: IFileSource; const targetFS: IFileSource): Boolean;
-    class function supportsCompareByContent(const fileSources: TDoubleFileSources): Boolean;
-    class function supportsVerify(const fileSources: TDoubleFileSources): Boolean;
-    class function supportsCopyProperties(const fileSources: TDoubleFileSources): Boolean;
-    class function isBothFileSystemFileSource(const fileSources: TDoubleFileSources): Boolean;
+    class function supportsCompareByContent(const fileSources: TDoubleFileSources): Boolean; inline;
+    class function supportsVerify(const fileSources: TDoubleFileSources): Boolean; inline;
+    class function supportsCopyProperties(const fileSources: TDoubleFileSources): Boolean; inline;
+    class function isBothFileSystemFileSource(const fileSources: TDoubleFileSources): Boolean; inline;
   public
     class procedure filterFlatListWithFlags(
       const fullTree: TTwoLevelTree;
@@ -227,7 +227,17 @@ type
     function RetrieveStatistics: TFileSourceCopyOperationStatistics;
   end;
 
+  function otherSide(const side: TDoubleSide): TDoubleSide; inline;
+
 implementation
+
+function otherSide(const side: TDoubleSide): TDoubleSide;
+begin
+  if side = dsLeft then
+    Result:= dsRight
+  else
+    Result:= dsLeft;
+end;
 
 function fileProcessorWithUIDeleteFile(
   const fileProcessor: ISyncDirsFileProcessorWithUI;
@@ -578,7 +588,7 @@ procedure TSyncDirsSortService.sortDirItem( const dirItem: TTwoLevelTreeDirItem 
     end;
     case _sortIndex of
     0:
-      Result := mbCompareStr(sl[i], sl[j]);
+      Result := CompareStringsWithGlobalSetting(sl[i], sl[j]);
     1:
       if (r1.hasLeftFile < r2.hasLeftFile)
       or r2.hasLeftFile and (r1.leftFile.Size < r2.leftFile.Size) then
@@ -624,7 +634,7 @@ procedure TSyncDirsSortService.sortDirItem( const dirItem: TTwoLevelTreeDirItem 
       else
         Result := 0;
     6:
-      Result := mbCompareStr(sl[i], sl[j]);
+      Result := CompareStringsWithGlobalSetting(sl[i], sl[j]);
     end;
     if _sortDesc then
       Result := -Result;
@@ -764,11 +774,7 @@ var
   sourceSide: TDoubleSide;
   ret: Boolean;
 begin
-  if targetSide = dsLeft then
-    sourceSide:= dsRight
-  else
-    sourceSide:= dsLeft;
-
+  sourceSide:= otherSide( targetSide );
   for i in indexes do begin
     rec:= _filteredList.getSyncRec( i );
     if NOT rec.hasFilesOnBothSides then
@@ -1125,10 +1131,7 @@ var
       targetFile: TFile;
       targetPath: String;
     begin
-      if targetSide = dsLeft then
-        sourceSide:= dsRight
-      else
-        sourceSide:= dsLeft;
+      sourceSide:= otherSide( targetSide );
       sourceFile:= rec.filesOnSide[sourceSide].Clone;
       files.Add( sourceFile );
       targetPath:= _basePaths[targetSide] + rec.relPath;
@@ -1177,10 +1180,7 @@ var
     targetFS: IFileSource;
     targetFullPath: String;
   begin
-    if targetSide = dsLeft then
-      sourceSide:= dsRight
-    else
-      sourceSide:= dsLeft;
+    sourceSide:= otherSide( targetSide );
     sourceFS:= _fileSources[sourceSide];
     targetFS:= _fileSources[targetSide];
     targetFullPath:= ExcludeBackPathDelimiter( _basePaths[targetSide] + dirSyncRec.relPath );
